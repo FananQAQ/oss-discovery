@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -29,6 +30,14 @@ interface GithubApi {
         @Query("page") page: Int = 1,
         @Header("If-None-Match") ifNoneMatch: String? = null,
     ): Response<GithubSearchResponseDto>
+
+    @GET("repos/{owner}/{repo}/readme")
+    suspend fun getReadme(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Header("Accept") accept: String = "application/vnd.github.raw+json",
+        @Header("If-None-Match") ifNoneMatch: String? = null,
+    ): Response<ResponseBody>
 }
 
 @Serializable

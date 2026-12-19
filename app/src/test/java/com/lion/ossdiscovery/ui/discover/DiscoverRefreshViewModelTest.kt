@@ -1,6 +1,7 @@
 package com.lion.ossdiscovery.ui.discover
 
 import com.lion.ossdiscovery.data.model.CategoryRefreshResult
+import com.lion.ossdiscovery.data.model.ReadmeResult
 import com.lion.ossdiscovery.data.model.RefreshFailure
 import com.lion.ossdiscovery.data.model.RepoCategory
 import com.lion.ossdiscovery.data.model.RepoSummary
@@ -125,6 +126,9 @@ class DiscoverRefreshViewModelTest {
             }
             return refreshResult
         }
+
+        override suspend fun getReadme(fullName: String, force: Boolean): ReadmeResult =
+            ReadmeResult.Failed(com.lion.ossdiscovery.data.model.ReadmeFailure.OFFLINE)
     }
 
     private class FakePreferencesRepository : UserPreferencesRepository {

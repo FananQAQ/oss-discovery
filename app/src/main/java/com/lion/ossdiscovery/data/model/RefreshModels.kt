@@ -27,3 +27,20 @@ enum class RefreshFailure {
     RATE_LIMITED,
     API_ERROR,
 }
+
+enum class ReadmeFailure {
+    OFFLINE,
+    RATE_LIMITED,
+    NOT_FOUND,
+    API_ERROR,
+}
+
+sealed interface ReadmeResult {
+    data class Content(
+        val markdown: String,
+        val fetchedAt: Long,
+        val fromCache: Boolean,
+    ) : ReadmeResult
+
+    data class Failed(val failure: ReadmeFailure) : ReadmeResult
+}

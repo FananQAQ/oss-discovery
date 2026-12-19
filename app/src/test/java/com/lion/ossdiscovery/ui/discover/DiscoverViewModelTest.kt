@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import okhttp3.ResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -272,5 +273,12 @@ class DiscoverViewModelTest {
             page: Int,
             ifNoneMatch: String?,
         ): Response<GithubSearchResponseDto> = throw IOException("offline")
+
+        override suspend fun getReadme(
+            owner: String,
+            repo: String,
+            accept: String,
+            ifNoneMatch: String?,
+        ): Response<ResponseBody> = throw IOException("offline")
     }
 }

@@ -2,6 +2,7 @@ package com.lion.ossdiscovery.ui.detail
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -46,6 +48,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -79,6 +85,10 @@ fun RepoDetailScreen(
         onRetry = viewModel::retry,
         onCopyLink = viewModel::copyLink,
         onOpenGithub = { url -> runCatching { uriHandler.openUri(url) } },
+        onOpenLink = { url -> runCatching { uriHandler.openUri(url) } },
+        onShowSummary = viewModel::showSummary,
+        onShowReadme = viewModel::showReadme,
+        onRetryReadme = viewModel::retryReadme,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -91,6 +101,10 @@ internal fun RepoDetailContent(
     onRetry: () -> Unit,
     onCopyLink: () -> Unit,
     onOpenGithub: (String) -> Unit,
+    onOpenLink: (String) -> Unit = {},
+    onShowSummary: () -> Unit = {},
+    onShowReadme: () -> Unit = {},
+    onRetryReadme: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
 ) {
@@ -170,11 +184,27 @@ internal fun RepoDetailContent(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     DetailHeaderCard(repo = repo, isCuratedSummary = state.isCuratedSummary)
-                    SummaryCard(
-                        summary = state.chineseSummary,
-                        isCuratedSummary = state.isCuratedSummary,
-                        originalDescription = repo.description,
-                    )
+                    when (state.contentMode) {
+                        DetailContentMode.SUMMARY -> {
+                            SummaryCard(
+                                summary = state.chineseSummary,
+                                isCuratedSummary = state.isCuratedSummary,
+                                originalDescription = repo.description,
+                            )
+                            ReadmeCollapsedCard(onExpand = onShowReadme)
+                        }
+
+                        DetailContentMode.README -> {
+                            ReadmeSectionCard(
+                                state = state,
+                                fallbackDescription = repo.description
+                                    ?: state.chineseSummary,
+                                onShowSummary = onShowSummary,
+                                onRetryReadme = onRetryReadme,
+                                onOpenLink = onOpenLink,
+                            )
+                        }
+                    }
                     ScoreCard(state = state)
                     if (state.riskNotices.isNotEmpty()) {
                         RiskCard(notices = state.riskNotices)
@@ -217,6 +247,223 @@ internal fun RepoDetailContent(
                 .padding(16.dp),
         )
     }
+}
+
+@Composable
+private fun ReadmeCollapsedCard(onExpand: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onExpand)
+                .padding(20.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.detail_readme_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.detail_readme_collapsed_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 18.sp,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.detail_readme_expand),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReadmeSectionCard(
+    state: RepoDetailUiState,
+    fallbackDescription: String,
+    onShowSummary: () -> Unit,
+    onRetryReadme: () -> Unit,
+    onOpenLink: (String) -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.detail_readme_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ReadmeModePill(
+                        text = stringResource(R.string.detail_readme_tab_summary),
+                        selected = false,
+                        onClick = onShowSummary,
+                    )
+                    ReadmeModePill(
+                        text = stringResource(R.string.detail_readme_tab_readme),
+                        selected = true,
+                        onClick = {},
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            when {
+                state.isReadmeLoading -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.width(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Text(
+                        text = stringResource(R.string.detail_readme_loading),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                state.readmeErrorMessage != null -> Column {
+                    Text(
+                        text = state.readmeErrorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        lineHeight = 22.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.detail_readme_fallback_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = fallbackDescription,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 22.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onRetryReadme) {
+                        Text(stringResource(R.string.detail_readme_retry))
+                    }
+                }
+
+                state.readmeMarkdown != null -> {
+                    ReadmeMarkdownText(
+                        markdown = state.readmeMarkdown,
+                        onOpenLink = onOpenLink,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.detail_readme_no_images_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadmeModePill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+}
+
+private const val README_LINK_TAG = "README_LINK_URL"
+
+@Composable
+private fun ReadmeMarkdownText(
+    markdown: String,
+    onOpenLink: (String) -> Unit,
+) {
+    val linkColor = MaterialTheme.colorScheme.primary
+    val annotated = remember(markdown, linkColor) {
+        buildAnnotatedString {
+            var last = 0
+            for (match in README_LINK_REGEX.findAll(markdown)) {
+                append(markdown.substring(last, match.range.first))
+                val label = match.groupValues[1].trim()
+                val url = match.groupValues[2].trim()
+                pushStringAnnotation(tag = README_LINK_TAG, annotation = url)
+                withStyle(
+                    SpanStyle(
+                        color = linkColor,
+                        textDecoration = TextDecoration.Underline,
+                    ),
+                ) {
+                    append(label)
+                }
+                pop()
+                last = match.range.last + 1
+            }
+            append(markdown.substring(last))
+        }
+    }
+    ClickableText(
+        text = annotated,
+        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+        onClick = { offset ->
+            annotated.getStringAnnotations(
+                tag = README_LINK_TAG,
+                start = offset,
+                end = offset,
+            ).firstOrNull()?.let { annotation ->
+                onOpenLink(annotation.item)
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

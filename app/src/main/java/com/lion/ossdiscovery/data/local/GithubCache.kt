@@ -21,6 +21,14 @@ data class CategoryRefreshStateEntity(
     val lastRefreshedAt: Long,
 )
 
+@Entity(tableName = "readme_cache")
+data class ReadmeCacheEntity(
+    @PrimaryKey val fullName: String,
+    val etag: String?,
+    val markdown: String,
+    val fetchedAt: Long,
+)
+
 @Dao
 interface GithubCacheDao {
     @Query("SELECT * FROM github_search_cache WHERE cacheKey = :cacheKey")
@@ -43,4 +51,10 @@ interface GithubCacheDao {
 
     @Query("DELETE FROM category_refresh_state")
     suspend fun clearRefreshStates()
+
+    @Query("SELECT * FROM readme_cache WHERE fullName = :fullName COLLATE NOCASE")
+    suspend fun getReadmeCache(fullName: String): ReadmeCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertReadmeCache(entry: ReadmeCacheEntity)
 }

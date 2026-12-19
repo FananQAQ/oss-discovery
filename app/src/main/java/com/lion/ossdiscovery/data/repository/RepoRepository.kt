@@ -5,11 +5,14 @@ import com.lion.ossdiscovery.data.local.CategoryRefreshStateEntity
 import com.lion.ossdiscovery.data.local.GithubCacheDao
 import com.lion.ossdiscovery.data.local.GithubSearchCacheEntity
 import com.lion.ossdiscovery.data.local.RepoDao
+import com.lion.ossdiscovery.data.local.ReadmeCacheEntity
 import com.lion.ossdiscovery.data.local.toEntity
 import com.lion.ossdiscovery.data.local.toSummary
 import com.lion.ossdiscovery.data.model.CategoryConfig
 import com.lion.ossdiscovery.data.model.CategoryRefreshResult
 import com.lion.ossdiscovery.data.model.ReadmeSignals
+import com.lion.ossdiscovery.data.model.ReadmeFailure
+import com.lion.ossdiscovery.data.model.ReadmeResult
 import com.lion.ossdiscovery.data.model.RefreshFailure
 import com.lion.ossdiscovery.data.model.ReleaseSummary
 import com.lion.ossdiscovery.data.model.RepoCategory
@@ -40,6 +43,7 @@ interface RepoRepository {
     suspend fun getCategories(): List<RepoCategory>
     suspend fun getReposByCategory(categoryId: String): List<RepoSummary>
     suspend fun getRepo(fullName: String): RepoSummary?
+    suspend fun getReadme(fullName: String, force: Boolean = false): ReadmeResult
     suspend fun getLastRefreshedAt(categoryId: String): Long?
     suspend fun refreshCategory(categoryId: String, force: Boolean = false): CategoryRefreshResult
 }
@@ -53,6 +57,7 @@ class DefaultRepoRepository(
     private val json: Json,
     private val searchRequestIntervalMillis: Long = DEFAULT_SEARCH_REQUEST_INTERVAL_MILLIS,
     private val cacheTtlMillis: Long = DEFAULT_CACHE_TTL_MILLIS,
+    private val readmeCacheTtlMillis: Long = DEFAULT_README_CACHE_TTL_MILLIS,
 ) : RepoRepository {
     private var seeded = false
     private val refreshMutex = Mutex()
@@ -73,6 +78,70 @@ class DefaultRepoRepository(
     override suspend fun getRepo(fullName: String): RepoSummary? {
         ensureSeeded()
         return repoDao.getByFullName(fullName)?.toSummary()
+    }
+
+    override suspend fun getReadme(fullName: String, force: Boolean): ReadmeResult {
+        val owner = fullName.substringBefore("/", "")
+        val repo = fullName.substringAfter("/", "")
+        if (owner.isBlank() || repo.isBlank()) {
+            return ReadmeResult.Failed(ReadmeFailure.NOT_FOUND)
+        }
+        val now = timeProvider.nowMillis()
+        val cached = githubCacheDao.getReadmeCache(fullName)
+        if (!force && cached != null && now - cached.fetchedAt in 0 until readmeCacheTtlMillis) {
+            return ReadmeResult.Content(
+                markdown = cached.markdown,
+                fetchedAt = cached.fetchedAt,
+                fromCache = true,
+            )
+        }
+        return try {
+            val response = githubApi.getReadme(
+                owner = owner,
+                repo = repo,
+                ifNoneMatch = cached?.etag,
+            )
+            when {
+                response.code() == 304 -> {
+                    if (cached == null) {
+                        ReadmeResult.Failed(ReadmeFailure.API_ERROR)
+                    } else {
+                        githubCacheDao.upsertReadmeCache(cached.copy(fetchedAt = now))
+                        ReadmeResult.Content(
+                            markdown = cached.markdown,
+                            fetchedAt = now,
+                            fromCache = true,
+                        )
+                    }
+                }
+
+                response.isSuccessful -> {
+                    val markdown = response.body()?.string().orEmpty()
+                    githubCacheDao.upsertReadmeCache(
+                        ReadmeCacheEntity(
+                            fullName = fullName,
+                            etag = response.headers()["ETag"],
+                            markdown = markdown,
+                            fetchedAt = now,
+                        ),
+                    )
+                    ReadmeResult.Content(
+                        markdown = markdown,
+                        fetchedAt = now,
+                        fromCache = false,
+                    )
+                }
+
+                response.code() == 404 -> ReadmeResult.Failed(ReadmeFailure.NOT_FOUND)
+                else -> ReadmeResult.Failed(mapReadmeFailure(response))
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: IOException) {
+            ReadmeResult.Failed(ReadmeFailure.OFFLINE)
+        } catch (_: Exception) {
+            ReadmeResult.Failed(ReadmeFailure.API_ERROR)
+        }
     }
 
     override suspend fun getLastRefreshedAt(categoryId: String): Long? =
@@ -303,6 +372,13 @@ class DefaultRepoRepository(
         return if (rateLimited) RefreshFailure.RATE_LIMITED else RefreshFailure.API_ERROR
     }
 
+    private fun mapReadmeFailure(response: Response<*>): ReadmeFailure =
+        when (mapFailure(response)) {
+            RefreshFailure.RATE_LIMITED -> ReadmeFailure.RATE_LIMITED
+            RefreshFailure.OFFLINE -> ReadmeFailure.OFFLINE
+            RefreshFailure.API_ERROR -> ReadmeFailure.API_ERROR
+        }
+
     private suspend fun throttle() {
         if (searchRequestIntervalMillis <= 0L) return
         val nowNanos = System.nanoTime()
@@ -331,6 +407,7 @@ class DefaultRepoRepository(
     companion object {
         const val DEFAULT_SEARCH_REQUEST_INTERVAL_MILLIS = 6_000L
         const val DEFAULT_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
+        const val DEFAULT_README_CACHE_TTL_MILLIS = 24 * 60 * 60 * 1000L
         private const val SEARCH_PAGE_SIZE = 100
         private const val HOT_SEARCH_PAGES = 2
         private val BASE_CATEGORIES = listOf(

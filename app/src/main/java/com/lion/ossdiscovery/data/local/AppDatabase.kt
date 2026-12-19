@@ -12,8 +12,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomProjectEntity::class,
         GithubSearchCacheEntity::class,
         CategoryRefreshStateEntity::class,
+        ReadmeCacheEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -34,6 +35,16 @@ abstract class AppDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS `category_refresh_state` " +
                         "(`categoryId` TEXT NOT NULL, `lastRefreshedAt` INTEGER NOT NULL, " +
                         "PRIMARY KEY(`categoryId`))",
+                )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `readme_cache` " +
+                        "(`fullName` TEXT NOT NULL, `etag` TEXT, `markdown` TEXT NOT NULL, " +
+                        "`fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`fullName`))",
                 )
             }
         }

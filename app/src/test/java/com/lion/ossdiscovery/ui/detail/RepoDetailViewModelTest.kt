@@ -8,6 +8,8 @@ import com.lion.ossdiscovery.core.clipboard.LinkClipboard
 import com.lion.ossdiscovery.core.time.TimeProvider
 import com.lion.ossdiscovery.data.local.AppDatabase
 import com.lion.ossdiscovery.data.model.CategoryRefreshResult
+import com.lion.ossdiscovery.data.model.ReadmeFailure
+import com.lion.ossdiscovery.data.model.ReadmeResult
 import com.lion.ossdiscovery.data.model.RepoCategory
 import com.lion.ossdiscovery.data.model.RepoSummary
 import com.lion.ossdiscovery.data.remote.GithubApi
@@ -23,6 +25,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import okhttp3.ResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -226,6 +229,8 @@ class RepoDetailViewModelTest {
             override suspend fun getReposByCategory(categoryId: String): List<RepoSummary> = emptyList()
             override suspend fun getRepo(fullName: String): RepoSummary? =
                 throw IllegalStateException("boom")
+            override suspend fun getReadme(fullName: String, force: Boolean): ReadmeResult =
+                ReadmeResult.Failed(ReadmeFailure.OFFLINE)
             override suspend fun getLastRefreshedAt(categoryId: String): Long? = null
             override suspend fun refreshCategory(categoryId: String, force: Boolean): CategoryRefreshResult =
                 CategoryRefreshResult.Cached
@@ -266,5 +271,12 @@ class RepoDetailViewModelTest {
             page: Int,
             ifNoneMatch: String?,
         ): Response<GithubSearchResponseDto> = throw IOException("offline")
+
+        override suspend fun getReadme(
+            owner: String,
+            repo: String,
+            accept: String,
+            ifNoneMatch: String?,
+        ): Response<ResponseBody> = throw IOException("offline")
     }
 }
