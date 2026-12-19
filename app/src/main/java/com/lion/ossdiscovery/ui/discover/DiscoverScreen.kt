@@ -55,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,16 +72,18 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun DiscoverScreen(viewModel: DiscoverViewModel = hiltViewModel()) {
+fun DiscoverScreen(
+    onProjectClick: (String) -> Unit,
+    viewModel: DiscoverViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val uriHandler = LocalUriHandler.current
     DiscoverContent(
         state = uiState,
         onDismissHint = viewModel::dismissHint,
         onSelectCategory = viewModel::selectCategory,
         onRetry = viewModel::retry,
         onRefresh = viewModel::refresh,
-        onOpenProject = { url -> runCatching { uriHandler.openUri(url) } },
+        onOpenProject = onProjectClick,
     )
 }
 
@@ -204,13 +205,13 @@ internal fun DiscoverContent(
                                     if (index == 0) {
                                         FeaturedRepoCard(
                                             repo = repo,
-                                            onClick = { onOpenProject(repo.htmlUrl) },
+                                            onClick = { onOpenProject(repo.fullName) },
                                         )
                                     } else {
                                         RepoCard(
                                             repo = repo,
                                             rank = index + 1,
-                                            onClick = { onOpenProject(repo.htmlUrl) },
+                                            onClick = { onOpenProject(repo.fullName) },
                                         )
                                     }
                                 }

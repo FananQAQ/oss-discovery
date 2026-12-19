@@ -108,6 +108,10 @@ class DiscoverRefreshViewModelTest {
                 listOf(repo("seed/repo")).filter { it.category == categoryId }
             }
 
+        override suspend fun getRepo(fullName: String): RepoSummary? =
+            (if (refreshed) refreshedRepos else listOf(repo("seed/repo")))
+                .firstOrNull { it.fullName == fullName }
+
         override suspend fun getLastRefreshedAt(categoryId: String): Long? =
             if (refreshed && categoryId == "curated") updatedAt else null
 

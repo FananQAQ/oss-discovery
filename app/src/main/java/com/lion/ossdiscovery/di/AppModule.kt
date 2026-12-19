@@ -8,6 +8,8 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.lion.ossdiscovery.core.time.SystemTimeProvider
 import com.lion.ossdiscovery.core.time.TimeProvider
+import com.lion.ossdiscovery.core.clipboard.AndroidLinkClipboard
+import com.lion.ossdiscovery.core.clipboard.LinkClipboard
 import com.lion.ossdiscovery.data.local.AppDatabase
 import com.lion.ossdiscovery.data.local.CustomProjectDao
 import com.lion.ossdiscovery.data.local.GithubCacheDao
@@ -83,6 +85,11 @@ object AppModule {
     @Provides
     @Singleton
     fun provideTimeProvider(): TimeProvider = SystemTimeProvider
+
+    @Provides
+    @Singleton
+    fun provideLinkClipboard(@ApplicationContext context: Context): LinkClipboard =
+        AndroidLinkClipboard(context)
 
     @Provides
     @Singleton

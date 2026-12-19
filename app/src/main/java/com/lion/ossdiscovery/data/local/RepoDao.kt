@@ -14,6 +14,9 @@ interface RepoDao {
     @Query("SELECT * FROM repos WHERE category = :category ORDER BY position ASC")
     suspend fun getByCategory(category: String): List<RepoEntity>
 
+    @Query("SELECT * FROM repos WHERE fullName = :fullName COLLATE NOCASE LIMIT 1")
+    suspend fun getByFullName(fullName: String): RepoEntity?
+
     @Query("SELECT COUNT(*) FROM repos")
     suspend fun count(): Int
 

@@ -39,6 +39,7 @@ import retrofit2.Response
 interface RepoRepository {
     suspend fun getCategories(): List<RepoCategory>
     suspend fun getReposByCategory(categoryId: String): List<RepoSummary>
+    suspend fun getRepo(fullName: String): RepoSummary?
     suspend fun getLastRefreshedAt(categoryId: String): Long?
     suspend fun refreshCategory(categoryId: String, force: Boolean = false): CategoryRefreshResult
 }
@@ -67,6 +68,11 @@ class DefaultRepoRepository(
             repoDao.getByCategory(categoryId)
         }
         return entities.map { it.toSummary() }
+    }
+
+    override suspend fun getRepo(fullName: String): RepoSummary? {
+        ensureSeeded()
+        return repoDao.getByFullName(fullName)?.toSummary()
     }
 
     override suspend fun getLastRefreshedAt(categoryId: String): Long? =
