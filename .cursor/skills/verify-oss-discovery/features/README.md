@@ -41,7 +41,7 @@ Keep implementation details out of the map; name only user paths, stable handles
 
 ## Features
 
-- [Discover feed](./discover-feed.md) covers launching into 发现 / 精选, the six offline categories, bundled seed cards with the hero banner, and the data-source notice.
+- [Discover feed](./discover-feed.md) covers launching into 发现 / 精选, the six offline categories, bundled seed cards with the hero banner, automatic/pull refresh with `更新于 HH:mm`, offline/quota fallback notices, and the data-source notice.
 - [Hint banner](./hint-banner.md) covers the first-launch hint banner, its close action, persistence, and reset.
 - [Bottom navigation](./bottom-navigation.md) covers switching between 发现 / 收藏 / 设置 and what each page shows.
 - [Custom projects](./custom-projects.md) covers adding, editing, tagging, noting, and deleting your own projects in 收藏.

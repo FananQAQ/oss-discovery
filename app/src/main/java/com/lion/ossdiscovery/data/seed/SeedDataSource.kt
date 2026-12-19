@@ -2,6 +2,8 @@ package com.lion.ossdiscovery.data.seed
 
 import android.content.Context
 import com.lion.ossdiscovery.data.model.AndroidAsset
+import com.lion.ossdiscovery.data.model.CategoryConfig
+import com.lion.ossdiscovery.data.model.HotRule
 import com.lion.ossdiscovery.data.model.ReadmeSignals
 import com.lion.ossdiscovery.data.model.ReleaseSummary
 import com.lion.ossdiscovery.data.model.RepoCategory
@@ -16,6 +18,7 @@ import kotlinx.serialization.json.Json
 interface SeedDataSource {
     suspend fun loadCategories(): List<RepoCategory>
     suspend fun loadSeedRepos(): List<RepoSummary>
+    suspend fun loadCategoryConfig(): CategoryConfig = CategoryConfig()
 }
 
 class AssetSeedDataSource(
@@ -37,6 +40,28 @@ class AssetSeedDataSource(
         val seedFile = json.decodeFromString<SeedFileDto>(readAsset(SEED_ASSET))
         val curatedZh = readCurated().curated.associate { it.fullName to it.descriptionZh }
         seedFile.repos.map { dto -> dto.toSummary(curatedZh[dto.fullName] ?: dto.descriptionZh) }
+    }
+
+    override suspend fun loadCategoryConfig(): CategoryConfig = withContext(Dispatchers.IO) {
+        val curatedFile = readCurated()
+        val config = curatedFile.categoryConfig
+        CategoryConfig(
+            order = config.order,
+            perCategoryCount = config.perCategoryCount,
+            curatedFullNames = curatedFile.curated
+                .filter { it.confirmed }
+                .map { it.fullName },
+            curatedDescriptions = curatedFile.curated.associate { it.fullName to it.descriptionZh },
+            queries = config.categories.associate { it.id to it.queries },
+            sources = config.categories.associate { it.id to it.sources },
+            hotRule = config.hotRule?.let {
+                HotRule(
+                    pushedWithinDays = it.pushedWithinDays,
+                    minStars = it.minStars,
+                    excludeArchived = it.excludeArchived,
+                )
+            } ?: HotRule(),
+        )
     }
 
     private fun readCurated(): CuratedFileDto =
@@ -130,7 +155,17 @@ private data class CuratedItemDto(
 
 @Serializable
 private data class CategoryConfigDto(
+    val order: List<String> = emptyList(),
+    val perCategoryCount: Int = 120,
     val categories: List<CategoryDto> = emptyList(),
+    val hotRule: HotRuleDto? = null,
+)
+
+@Serializable
+private data class HotRuleDto(
+    val pushedWithinDays: Int = 30,
+    val minStars: Int = 1000,
+    val excludeArchived: Boolean = true,
 )
 
 @Serializable
@@ -139,6 +174,8 @@ private data class CategoryDto(
     val label: String,
     val kind: String = "",
     val description: String = "",
+    val queries: List<String> = emptyList(),
+    val sources: List<String> = emptyList(),
 )
 
 private fun SeedRepoDto.toSummary(descriptionZh: String?): RepoSummary = RepoSummary(

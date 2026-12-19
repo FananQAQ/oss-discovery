@@ -41,10 +41,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -66,6 +68,8 @@ import com.lion.ossdiscovery.data.model.RepoCategory
 import com.lion.ossdiscovery.data.model.RepoSummary
 import com.lion.ossdiscovery.ui.theme.BrandGradient
 import com.lion.ossdiscovery.ui.theme.appBackgroundBrush
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -77,16 +81,19 @@ fun DiscoverScreen(viewModel: DiscoverViewModel = hiltViewModel()) {
         onDismissHint = viewModel::dismissHint,
         onSelectCategory = viewModel::selectCategory,
         onRetry = viewModel::retry,
+        onRefresh = viewModel::refresh,
         onOpenProject = { url -> runCatching { uriHandler.openUri(url) } },
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DiscoverContent(
     state: DiscoverUiState,
     onDismissHint: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     onOpenProject: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -125,6 +132,12 @@ internal fun DiscoverContent(
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
                 )
             }
+            state.refreshMessage?.let { message ->
+                RefreshNoticeBanner(
+                    message = message,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -141,63 +154,77 @@ internal fun DiscoverContent(
                         modifier = Modifier.align(Alignment.Center),
                     )
 
-                    else -> LazyColumn(
+                    else -> PullToRefreshBox(
+                        isRefreshing = state.isRefreshing && !state.isLoading,
+                        onRefresh = onRefresh,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 20.dp,
-                            end = 20.dp,
-                            top = 4.dp,
-                            bottom = 28.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        item(key = "hero-banner") {
-                            HeroBanner(
-                                category = state.selectedCategory,
-                                projectCount = state.projects.size,
-                            )
-                        }
-                        if (state.projects.isNotEmpty()) {
-                            item(key = "section-header") {
-                                SectionHeader(
-                                    label = state.selectedCategory?.label
-                                        ?: stringResource(R.string.tab_discover),
-                                    count = state.projects.size,
-                                )
-                            }
-                        }
-                        if (state.projects.isEmpty()) {
-                            item(key = "empty") {
-                                EmptyProjectsCard(modifier = Modifier.padding(top = 12.dp))
-                            }
-                        } else {
-                            itemsIndexed(
-                                items = state.projects,
-                                key = { _, repo -> repo.fullName },
-                            ) { index, repo ->
-                                if (index == 0) {
-                                    FeaturedRepoCard(
-                                        repo = repo,
-                                        onClick = { onOpenProject(repo.htmlUrl) },
-                                    )
-                                } else {
-                                    RepoCard(
-                                        repo = repo,
-                                        rank = index + 1,
-                                        onClick = { onOpenProject(repo.htmlUrl) },
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = 4.dp,
+                                bottom = 28.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            if (state.lastUpdatedAtMillis != null || state.isRefreshing) {
+                                item(key = "update-status") {
+                                    UpdateStatusRow(
+                                        lastUpdatedAtMillis = state.lastUpdatedAtMillis,
+                                        isRefreshing = state.isRefreshing && !state.isLoading,
                                     )
                                 }
                             }
-                        }
-                        item(key = "notice") {
-                            Text(
-                                text = stringResource(R.string.data_source_notice),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp),
-                            )
+                            item(key = "hero-banner") {
+                                HeroBanner(
+                                    category = state.selectedCategory,
+                                    projectCount = state.projects.size,
+                                )
+                            }
+                            if (state.projects.isNotEmpty()) {
+                                item(key = "section-header") {
+                                    SectionHeader(
+                                        label = state.selectedCategory?.label
+                                            ?: stringResource(R.string.tab_discover),
+                                        count = state.projects.size,
+                                    )
+                                }
+                            }
+                            if (state.projects.isEmpty()) {
+                                item(key = "empty") {
+                                    EmptyProjectsCard(modifier = Modifier.padding(top = 12.dp))
+                                }
+                            } else {
+                                itemsIndexed(
+                                    items = state.projects,
+                                    key = { _, repo -> repo.fullName },
+                                ) { index, repo ->
+                                    if (index == 0) {
+                                        FeaturedRepoCard(
+                                            repo = repo,
+                                            onClick = { onOpenProject(repo.htmlUrl) },
+                                        )
+                                    } else {
+                                        RepoCard(
+                                            repo = repo,
+                                            rank = index + 1,
+                                            onClick = { onOpenProject(repo.htmlUrl) },
+                                        )
+                                    }
+                                }
+                            }
+                            item(key = "notice") {
+                                Text(
+                                    text = stringResource(R.string.data_source_notice),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -205,6 +232,74 @@ internal fun DiscoverContent(
         }
     }
 }
+
+@Composable
+private fun UpdateStatusRow(
+    lastUpdatedAtMillis: Long?,
+    isRefreshing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.End,
+    ) {
+        if (lastUpdatedAtMillis != null) {
+            Text(
+                text = stringResource(R.string.updated_at, formatUpdateTime(lastUpdatedAtMillis)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (isRefreshing) Spacer(modifier = Modifier.width(8.dp))
+        }
+        if (isRefreshing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(12.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.refreshing),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RefreshNoticeBanner(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
+}
+
+private fun formatUpdateTime(millis: Long): String =
+    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
 
 @Composable
 private fun DiscoverHeader() {

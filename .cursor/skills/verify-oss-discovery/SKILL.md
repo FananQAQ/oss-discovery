@@ -19,7 +19,7 @@ Use this skill to prove real on-device behavior of the Android app in this repos
 2. Install: `adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk`
 3. Launch from an empty data dir:
    `powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/skills/verify-oss-discovery/scripts/verify-oss-discovery.ps1 launch -Fresh`
-   Ready means the helper exits 0 after seeing `开源发现`, `精选`, and `immich-app/immich` in the UI hierarchy. `-Fresh` deletes app-private DataStore + Room DB with `run-as` (debug builds only), so the bundled `assets/seeds/sample_seeds.json` repopulates the list.
+   Ready means the helper exits 0 after seeing `开源发现`, `精选`, and `immich-app/` in the UI hierarchy (the card splits owner and repo into two text nodes). `-Fresh` deletes app-private DataStore + Room DB with `run-as` (debug builds only), so the bundled `assets/seeds/seed.json` + `curated.json` repopulate the list. After the seed list appears the app refreshes the current category from GitHub in the background.
 4. Teardown: `... stop` (force-stop + device scratch cleanup; evidence is kept).
 
 One device at a time: set `ANDROID_SERIAL` when several devices are attached, and do not run two verification sessions concurrently on the same device. `-Fresh` wipes app data; never use it on a device whose app data matters.
@@ -39,6 +39,8 @@ Helper (from repo root): `.cursor/skills/verify-oss-discovery/scripts/verify-oss
 - `launch [-Fresh]` — force-stop, start `.MainActivity`, wait until Discover is ready, print visible texts.
 - `dump` — print `text=[...]` and `desc=[...]` with bounds from uiautomator.
 - `tap -Text "<text>"` or `tap -Description "<content-desc>"` — find the node and tap its center using `adb shell input tap`. Stable handles are the Chinese labels and content descriptions listed in the feature files.
+- `swipe -X1 <x> -Y1 <y> -X2 <x> -Y2 <y> -DurationMs <ms>` — swipe; use for the horizontal category row, listing down, or pull-to-refresh.
+- `type -Content "<ascii>"` — type ASCII text into a focused field (spaces sent as `%s`).
 - `snapshot -Name <label>` — save screenshot + UI XML to `verification/evidence/<timestamp>-<label>.png|.xml` and print visible texts.
 - `reset` — force-stop and delete DataStore + Room DB (debug build).
 - `stop` — force-stop and remove device scratch.

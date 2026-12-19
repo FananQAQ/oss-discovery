@@ -10,6 +10,7 @@ import com.lion.ossdiscovery.core.time.SystemTimeProvider
 import com.lion.ossdiscovery.core.time.TimeProvider
 import com.lion.ossdiscovery.data.local.AppDatabase
 import com.lion.ossdiscovery.data.local.CustomProjectDao
+import com.lion.ossdiscovery.data.local.GithubCacheDao
 import com.lion.ossdiscovery.data.local.RepoDao
 import com.lion.ossdiscovery.data.remote.GithubApi
 import com.lion.ossdiscovery.data.remote.GithubApiFactory
@@ -39,6 +40,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "oss-discovery.db")
+            .addMigrations(AppDatabase.MIGRATION_3_4)
             .fallbackToDestructiveMigration()
             .build()
 
@@ -47,6 +49,9 @@ object AppModule {
 
     @Provides
     fun provideCustomProjectDao(database: AppDatabase): CustomProjectDao = database.customProjectDao()
+
+    @Provides
+    fun provideGithubCacheDao(database: AppDatabase): GithubCacheDao = database.githubCacheDao()
 
     @Provides
     @Singleton
@@ -93,13 +98,17 @@ object AppModule {
     @Provides
     fun provideRepoRepository(
         repoDao: RepoDao,
+        githubCacheDao: GithubCacheDao,
         seedDataSource: SeedDataSource,
         githubApi: GithubApi,
         timeProvider: TimeProvider,
+        json: Json,
     ): RepoRepository = DefaultRepoRepository(
         repoDao = repoDao,
+        githubCacheDao = githubCacheDao,
         seedDataSource = seedDataSource,
         githubApi = githubApi,
         timeProvider = timeProvider,
+        json = json,
     )
 }

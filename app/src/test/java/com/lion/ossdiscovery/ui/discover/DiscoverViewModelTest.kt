@@ -8,7 +8,9 @@ import com.lion.ossdiscovery.core.time.TimeProvider
 import com.lion.ossdiscovery.data.local.AppDatabase
 import com.lion.ossdiscovery.data.model.RepoCategory
 import com.lion.ossdiscovery.data.model.RepoSummary
-import com.lion.ossdiscovery.data.remote.GithubApiFactory
+import com.lion.ossdiscovery.data.remote.GithubApi
+import com.lion.ossdiscovery.data.remote.GithubRepoDto
+import com.lion.ossdiscovery.data.remote.GithubSearchResponseDto
 import com.lion.ossdiscovery.data.repository.DataStoreUserPreferencesRepository
 import com.lion.ossdiscovery.data.repository.DefaultRepoRepository
 import com.lion.ossdiscovery.data.repository.RepoRepository
@@ -17,6 +19,7 @@ import com.lion.ossdiscovery.data.seed.AssetSeedDataSource
 import com.lion.ossdiscovery.data.seed.SeedDataSource
 import com.lion.ossdiscovery.testing.MainDispatcherRule
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.Executor
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -64,9 +68,12 @@ class DiscoverViewModelTest {
         json = Json { ignoreUnknownKeys = true }
         repoRepository = DefaultRepoRepository(
             repoDao = database.repoDao(),
+            githubCacheDao = database.githubCacheDao(),
             seedDataSource = AssetSeedDataSource(context, json),
-            githubApi = GithubApiFactory.create("https://api.github.com/", json),
+            githubApi = OfflineGithubApi,
             timeProvider = FixedTimeProvider,
+            json = json,
+            searchRequestIntervalMillis = 0L,
         )
         val preferencesFile = File(
             context.cacheDir,
@@ -207,9 +214,12 @@ class DiscoverViewModelTest {
         }
         val failingRepository = DefaultRepoRepository(
             repoDao = database.repoDao(),
+            githubCacheDao = database.githubCacheDao(),
             seedDataSource = failingSeedSource,
-            githubApi = GithubApiFactory.create("https://api.github.com/", json),
+            githubApi = OfflineGithubApi,
             timeProvider = FixedTimeProvider,
+            json = json,
+            searchRequestIntervalMillis = 0L,
         )
         val viewModel = DiscoverViewModel(failingRepository, preferencesRepository)
 
@@ -230,9 +240,12 @@ class DiscoverViewModelTest {
         }
         val failingRepository = DefaultRepoRepository(
             repoDao = database.repoDao(),
+            githubCacheDao = database.githubCacheDao(),
             seedDataSource = failingSeedSource,
-            githubApi = GithubApiFactory.create("https://api.github.com/", json),
+            githubApi = OfflineGithubApi,
             timeProvider = FixedTimeProvider,
+            json = json,
+            searchRequestIntervalMillis = 0L,
         )
         val viewModel = DiscoverViewModel(failingRepository, preferencesRepository)
 
@@ -245,5 +258,19 @@ class DiscoverViewModelTest {
 
     private object FixedTimeProvider : TimeProvider {
         override fun nowMillis(): Long = 1_700_000_000_000L
+    }
+
+    private object OfflineGithubApi : GithubApi {
+        override suspend fun getRepository(owner: String, repo: String): GithubRepoDto =
+            throw IOException("offline")
+
+        override suspend fun searchRepositories(
+            query: String,
+            sort: String,
+            order: String,
+            perPage: Int,
+            page: Int,
+            ifNoneMatch: String?,
+        ): Response<GithubSearchResponseDto> = throw IOException("offline")
     }
 }
