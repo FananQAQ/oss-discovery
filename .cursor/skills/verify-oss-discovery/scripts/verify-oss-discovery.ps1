@@ -1,11 +1,12 @@
 ﻿#requires -Version 5.1
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('doctor', 'launch', 'reset', 'stop', 'dump', 'tap', 'screenshot', 'snapshot')]
+    [ValidateSet('doctor', 'launch', 'reset', 'stop', 'dump', 'tap', 'type', 'screenshot', 'snapshot')]
     [string]$Command,
     [string]$Text,
     [string]$Description,
     [string]$Name = 'snapshot',
+    [string]$Content,
     [switch]$Fresh
 )
 
@@ -253,6 +254,15 @@ try {
         'stop' { Stop-App; Write-Info "Stopped $AppId; device scratch removed. Evidence in $EvidenceDir is untouched." }
         'dump' { $x = Get-UiXml; Get-UiLines $x | ForEach-Object { Write-Host $_ } }
         'snapshot' { Save-Snapshot $Name }
+        'type' {
+            if ([string]::IsNullOrEmpty($Content)) { Fail 'type requires -Content (ASCII text; spaces are sent as %s).' }
+            $r = Invoke-Adb @('shell', 'input', 'text', ($Content -replace ' ', '%s'))
+            if ($r.Out -match 'INJECT_EVENTS|SecurityException') {
+                Fail "Text input blocked by device (INJECT_EVENTS). Enable Developer options -> USB debugging (Security settings) on Xiaomi/HyperOS, or enter the text manually. Detail: $($r.Out)"
+            }
+            if ($r.Code -ne 0) { Fail "input text failed: $($r.Out)" }
+            Write-Info "Typed text into focused field: $Content"
+        }
         'screenshot' { Save-Snapshot $Name }
         'tap' {
             $x = Get-UiXml

@@ -9,10 +9,13 @@ import androidx.room.Room
 import com.lion.ossdiscovery.core.time.SystemTimeProvider
 import com.lion.ossdiscovery.core.time.TimeProvider
 import com.lion.ossdiscovery.data.local.AppDatabase
+import com.lion.ossdiscovery.data.local.CustomProjectDao
 import com.lion.ossdiscovery.data.local.RepoDao
 import com.lion.ossdiscovery.data.remote.GithubApi
 import com.lion.ossdiscovery.data.remote.GithubApiFactory
 import com.lion.ossdiscovery.data.repository.DataStoreUserPreferencesRepository
+import com.lion.ossdiscovery.data.repository.CustomProjectRepository
+import com.lion.ossdiscovery.data.repository.DefaultCustomProjectRepository
 import com.lion.ossdiscovery.data.repository.DefaultRepoRepository
 import com.lion.ossdiscovery.data.repository.RepoRepository
 import com.lion.ossdiscovery.data.repository.UserPreferencesRepository
@@ -35,10 +38,25 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "oss-discovery.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "oss-discovery.db")
+            .fallbackToDestructiveMigration()
+            .build()
 
     @Provides
     fun provideRepoDao(database: AppDatabase): RepoDao = database.repoDao()
+
+    @Provides
+    fun provideCustomProjectDao(database: AppDatabase): CustomProjectDao = database.customProjectDao()
+
+    @Provides
+    @Singleton
+    fun provideCustomProjectRepository(
+        customProjectDao: CustomProjectDao,
+        timeProvider: TimeProvider,
+    ): CustomProjectRepository = DefaultCustomProjectRepository(
+        dao = customProjectDao,
+        timeProvider = timeProvider,
+    )
 
     @Provides
     @Singleton

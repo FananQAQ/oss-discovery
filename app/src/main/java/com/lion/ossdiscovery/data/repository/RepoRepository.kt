@@ -4,12 +4,15 @@ import com.lion.ossdiscovery.core.time.TimeProvider
 import com.lion.ossdiscovery.data.local.RepoDao
 import com.lion.ossdiscovery.data.local.toEntity
 import com.lion.ossdiscovery.data.local.toSummary
+import com.lion.ossdiscovery.data.model.RepoCategory
+import com.lion.ossdiscovery.data.model.RepoCategoryIds
 import com.lion.ossdiscovery.data.model.RepoSummary
 import com.lion.ossdiscovery.data.remote.GithubApi
 import com.lion.ossdiscovery.data.seed.SeedDataSource
 
 interface RepoRepository {
-    suspend fun getFeaturedRepos(): List<RepoSummary>
+    suspend fun getCategories(): List<RepoCategory>
+    suspend fun getReposByCategory(categoryId: String): List<RepoSummary>
 }
 
 class DefaultRepoRepository(
@@ -19,16 +22,29 @@ class DefaultRepoRepository(
     private val githubApi: GithubApi,
     private val timeProvider: TimeProvider,
 ) : RepoRepository {
-    override suspend fun getFeaturedRepos(): List<RepoSummary> {
-        if (repoDao.count() == 0) {
-            val seeds = seedDataSource.loadSampleSeeds()
-            val now = timeProvider.nowMillis()
-            repoDao.upsertAll(
-                seeds.mapIndexed { index, repo ->
-                    repo.toEntity(position = index, fetchedAt = now)
-                },
-            )
+    private var seeded = false
+
+    override suspend fun getCategories(): List<RepoCategory> = seedDataSource.loadCategories()
+
+    override suspend fun getReposByCategory(categoryId: String): List<RepoSummary> {
+        ensureSeeded()
+        val entities = if (categoryId == RepoCategoryIds.ALL) {
+            repoDao.getAll()
+        } else {
+            repoDao.getByCategory(categoryId)
         }
-        return repoDao.getAll().map { it.toSummary() }
+        return entities.map { it.toSummary() }
+    }
+
+    private suspend fun ensureSeeded() {
+        if (seeded) return
+        val seeds = seedDataSource.loadSeedRepos()
+        val now = timeProvider.nowMillis()
+        repoDao.upsertAll(
+            seeds.mapIndexed { index, repo ->
+                repo.toEntity(position = index, fetchedAt = now)
+            },
+        )
+        seeded = true
     }
 }

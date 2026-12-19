@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "scoring": {
+    "version": "1.0.0",
+    "formula": "0.35*stars + 0.35*freshness + 0.15*readme + 0.10*license + 0.05*metadata",
+    "weights": {
+      "stars": 0.35,
+      "freshness": 0.35,
+      "readme": 0.15,
+      "license": 0.1,
+      "metadata": 0.05
+    },
+    "normalization": {
+      "stars": {
+        "formula": "min(1, log10(1+stars) / log10(1+100000))",
+        "saturationStars": 100000
+      },
+      "freshness": {
+        "formula": "0.5^(daysSincePushed/90)",
+        "halfLifeDays": 90
+      },
+      "readme": {
+        "formula": "0.4*(hasReadme) + 0.2*min(1,lengthChars/1000) + 0.2*min(1,headings/4) + 0.2*(hasCodeOrLink)",
+        "exists": 0.4,
+        "lengthWeight": 0.2,
+        "lengthMinChars": 1000,
+        "headingsWeight": 0.2,
+        "headingsMin": 4,
+        "codeOrLinkWeight": 0.2
+      },
+      "license": {
+        "formula": "spdx=1, licenseWithoutSpdx=0.5, none=0",
+        "spdx": 1.0,
+        "licenseWithoutSpdx": 0.5,
+        "none": 0.0
+      },
+      "metadata": {
+        "formula": "0.5*(hasDescription) + 0.5*min(1,topics/3)",
+        "descriptionWeight": 0.5,
+        "topicsWeight": 0.5,
+        "topicsMinCount": 3
+      }
+    }
+  },
+  "hotRule": {
+    "pushedWithinDays": 30,
+    "minStars": 1000,
+    "excludeArchived": true,
+    "note": "Rule approximation for 热门走红: pushed within 30 days, not archived, stars >= 1000; no historical trending data."
+  },
+  "riskRule": {
+    "staleDays": 180,
+    "starAgeAnomaly": {
+      "minStars": 5000,
+      "maxAgeDays": 180
+    },
+    "lowForkRatio": {
+      "minStars": 1000,
+      "maxForkStarRatio": 0.02
+    }
+  },
+  "perCategoryCount": 120,
+  "search": {
+    "perPage": 100,
+    "sleepSecondsBetweenRequests": 3.0
+  },
+  "categories": {
+    "curated": {
+      "label": "精选",
+      "kind": "manual",
+      "description": "编辑精选的高质量开源项目，每条含人工确认的中文一句话说明"
+    },
+    "hot": {
+      "label": "热门走红",
+      "kind": "rule",
+      "description": "近期活跃且 star 数达标的热门项目，按可配置规则近似"
+    },
+    "ai": {
+      "label": "AI",
+      "kind": "search",
+      "description": "AI / 大模型 / 机器学习相关项目",
+      "queries": [
+        "topic:ai stars:>=300",
+        "topic:llm stars:>=300",
+        "topic:machine-learning stars:>=300",
+        "topic:artificial-intelligence stars:>=300",
+        "topic:deep-learning stars:>=300",
+        "topic:generative-ai stars:>=300"
+      ]
+    },
+    "android": {
+      "label": "Android",
+      "kind": "search",
+      "description": "Android 应用与开发项目",
+      "queries": [
+        "topic:android stars:>=300",
+        "topic:android-app stars:>=200",
+        "topic:android-application stars:>=200",
+        "topic:jetpack-compose stars:>=300"
+      ]
+    },
+    "devtools": {
+      "label": "开发工具",
+      "kind": "search",
+      "description": "开发者效率工具与命令行工具",
+      "queries": [
+        "topic:developer-tools stars:>=300",
+        "topic:devtools stars:>=300",
+        "topic:cli stars:>=500",
+        "topic:command-line stars:>=300"
+      ]
+    },
+    "all": {
+      "label": "全部",
+      "kind": "merge",
+      "description": "其他分类合并去重后的完整列表",
+      "sources": ["curated", "hot", "ai", "android", "devtools"]
+    }
+  },
+  "outputs": {
+    "seed": "app/src/main/assets/seeds/seed.json",
+    "curated": "app/src/main/assets/seeds/curated.json",
+    "curatedSource": "tools/curated_projects.json"
+  }
+}

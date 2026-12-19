@@ -7,9 +7,9 @@ import kotlinx.serialization.json.Json
 
 class Converters {
     @TypeConverter
-    fun fromTopics(topics: List<String>): String = Json.encodeToString(topics)
+    fun fromStringList(values: List<String>): String = Json.encodeToString(values)
 
     @TypeConverter
-    fun toTopics(value: String): List<String> =
+    fun toStringList(value: String): List<String> =
         runCatching { Json.decodeFromString<List<String>>(value) }.getOrDefault(emptyList())
 }

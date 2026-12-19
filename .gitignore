@@ -11,3 +11,6 @@ captures/
 *.jks
 *.keystore
 verification/
+
+__pycache__/
+*.pyc

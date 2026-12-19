@@ -10,6 +10,9 @@ interface RepoDao {
     @Query("SELECT * FROM repos ORDER BY position ASC")
     suspend fun getAll(): List<RepoEntity>
 
+    @Query("SELECT * FROM repos WHERE category = :category ORDER BY position ASC")
+    suspend fun getByCategory(category: String): List<RepoEntity>
+
     @Query("SELECT COUNT(*) FROM repos")
     suspend fun count(): Int
 
