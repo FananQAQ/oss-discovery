@@ -45,4 +45,4 @@ Keep implementation details out of the map; name only user paths, stable handles
 - [Hint banner](./hint-banner.md) covers the first-launch hint banner, its close action, persistence, and reset.
 - [Bottom navigation](./bottom-navigation.md) covers switching between 发现 / 收藏 / 设置 and what each page shows.
 - [Custom projects](./custom-projects.md) covers adding, editing, tagging, noting, and deleting your own projects in 收藏.
-- [Repo detail](./repo-detail.md) covers opening a project from 发现, metadata, curated/rule summaries, score breakdown, risk notices, copying the GitHub link, and in-page README reading with 24h cache, summary/README switching, and failure fallback.
+- [Repo detail](./repo-detail.md) covers opening a project from 发现, metadata, curated/rule summaries, score breakdown, risk notices, copying the GitHub link, in-page README reading with 24h cache, summary/README switching, failure fallback, and the Release / download guide (Android asset filtering, non-Android/no-release degradation, checksum and risk notices, browser hand-off).

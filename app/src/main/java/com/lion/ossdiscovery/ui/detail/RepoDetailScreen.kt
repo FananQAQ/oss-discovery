@@ -89,6 +89,7 @@ fun RepoDetailScreen(
         onShowSummary = viewModel::showSummary,
         onShowReadme = viewModel::showReadme,
         onRetryReadme = viewModel::retryReadme,
+        onOpenRelease = { url -> runCatching { uriHandler.openUri(url) } },
         snackbarHostState = snackbarHostState,
     )
 }
@@ -105,6 +106,7 @@ internal fun RepoDetailContent(
     onShowSummary: () -> Unit = {},
     onShowReadme: () -> Unit = {},
     onRetryReadme: () -> Unit = {},
+    onOpenRelease: (String) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
 ) {
@@ -205,6 +207,7 @@ internal fun RepoDetailContent(
                             )
                         }
                     }
+                    ReleaseCard(release = state.release, onOpenRelease = onOpenRelease)
                     ScoreCard(state = state)
                     if (state.riskNotices.isNotEmpty()) {
                         RiskCard(notices = state.riskNotices)
@@ -246,6 +249,218 @@ internal fun RepoDetailContent(
                 .navigationBarsPadding()
                 .padding(16.dp),
         )
+    }
+}
+
+@Composable
+private fun ReleaseCard(
+    release: ReleaseUiState,
+    onOpenRelease: (String) -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.detail_release_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                val (badgeText, badgeBackground, badgeContent) = when (release.availability) {
+                    ReleaseAvailability.ANDROID_ASSETS -> Triple(
+                        stringResource(R.string.detail_release_android_count, release.androidAssets.size),
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+
+                    ReleaseAvailability.NO_ANDROID_ASSETS -> Triple(
+                        stringResource(R.string.detail_release_no_android_badge),
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    ReleaseAvailability.NO_RELEASE -> Triple(
+                        stringResource(R.string.detail_release_no_release_badge),
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DetailBadge(text = badgeText, background = badgeBackground, contentColor = badgeContent)
+            }
+            if (release.tagName != null || release.publishedAtLabel != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    release.tagName?.let { tag ->
+                        Text(
+                            text = stringResource(R.string.detail_release_tag, tag),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    release.publishedAtLabel?.let { date ->
+                        Text(
+                            text = stringResource(R.string.detail_release_published, date),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            when (release.availability) {
+                ReleaseAvailability.ANDROID_ASSETS -> {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.detail_release_assets_title, release.androidAssets.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    release.androidAssets.forEach { asset ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = asset.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = asset.sizeLabel
+                                    ?: stringResource(R.string.detail_release_size_unknown),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (release.otherAssetCount > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.detail_release_other_assets,
+                                release.otherAssetCount,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.detail_release_download_method_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = release.downloadMethod,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 22.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = { onOpenRelease(release.releaseUrl) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.detail_release_open_page))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.detail_release_install_steps_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    release.installSteps.forEachIndexed { index, step ->
+                        Text(
+                            text = stringResource(R.string.detail_release_step_format, index + 1, step),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 22.sp,
+                            modifier = Modifier.padding(vertical = 2.dp),
+                        )
+                    }
+                }
+
+                ReleaseAvailability.NO_ANDROID_ASSETS,
+                ReleaseAvailability.NO_RELEASE,
+                -> {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = release.message.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 22.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { onOpenRelease(release.releaseUrl) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.detail_release_open_page))
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.detail_release_checksum_title),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = release.checksumNotice,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 18.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.width(18.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.detail_release_risk_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = release.riskNotice,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+        }
     }
 }
 
