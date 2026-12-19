@@ -1,12 +1,17 @@
 ﻿#requires -Version 5.1
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('doctor', 'launch', 'reset', 'stop', 'dump', 'tap', 'type', 'screenshot', 'snapshot')]
+    [ValidateSet('doctor', 'launch', 'reset', 'stop', 'dump', 'tap', 'type', 'swipe', 'screenshot', 'snapshot')]
     [string]$Command,
     [string]$Text,
     [string]$Description,
     [string]$Name = 'snapshot',
     [string]$Content,
+    [int]$X1 = 0,
+    [int]$Y1 = 0,
+    [int]$X2 = 0,
+    [int]$Y2 = 0,
+    [int]$DurationMs = 300,
     [switch]$Fresh
 )
 
@@ -180,7 +185,7 @@ function Launch-App {
     if ($start.Out -notmatch 'Status: ok') {
         throw "Launch failed: $($start.Out)"
     }
-    $x = Wait-ForTexts @('开源发现', '精选', 'immich-app/immich')
+    $x = Wait-ForTexts @('开源发现', '精选', 'immich-app/')
     Write-Info 'Ready: Discover shows 开源发现 / 精选 / seed cards.'
     Get-UiLines $x | ForEach-Object { Write-Host "  $_" }
 }
@@ -262,6 +267,15 @@ try {
             }
             if ($r.Code -ne 0) { Fail "input text failed: $($r.Out)" }
             Write-Info "Typed text into focused field: $Content"
+        }
+        'swipe' {
+            if ($X1 -le 0 -or $Y1 -le 0 -or $X2 -le 0 -or $Y2 -le 0) { Fail 'swipe requires positive -X1 -Y1 -X2 -Y2 pixel coordinates.' }
+            $r = Invoke-Adb @('shell', 'input', 'swipe', "$X1", "$Y1", "$X2", "$Y2", "$DurationMs")
+            if ($r.Out -match 'INJECT_EVENTS|SecurityException') {
+                Fail "Swipe blocked by device (INJECT_EVENTS). Enable Developer options -> USB debugging (Security settings) on Xiaomi/HyperOS, or perform the gesture manually. Detail: $($r.Out)"
+            }
+            if ($r.Code -ne 0) { Fail "input swipe failed: $($r.Out)" }
+            Write-Info "Swiped ($X1,$Y1) -> ($X2,$Y2) in ${DurationMs}ms"
         }
         'screenshot' { Save-Snapshot $Name }
         'tap' {

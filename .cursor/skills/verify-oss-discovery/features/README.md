@@ -14,6 +14,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Start every recipe from `launch -Fresh` unless its preconditions say otherwise.
 - Prefer stable handles — visible Chinese labels and `content-desc` values (`关闭提示`, `收藏`, `设置`, `发现`, `添加`, `编辑`, `删除`, `保存`, `取消`) — over screen coordinates. Use the helper's `dump` command to inspect current nodes.
+- Use `swipe -X1 <x> -Y1 <y> -X2 <x> -Y2 <y> -DurationMs <ms>` for scrolling lists or the horizontal category row when a target is off-screen; `dump` returns only currently rendered nodes, and the discover card splits owner and repo into two text nodes (`immich-app/` and `immich`).
 - For text fields, `tap` the field first, then use `type -Content "<ascii>"` (Android `input text` supports ASCII only; spaces are sent as `%s`). Chinese text can be entered manually by the user.
 - Treat every command as literal; keep quoted labels unchanged.
 - On Xiaomi/HyperOS, `adb shell input tap` fails with `SecurityException ... INJECT_EVENTS` until Developer options → USB debugging (Security settings) is enabled. Check `doctor` before tap-based recipes; record a blocked tap with its exact error instead of reporting success. Launch, dump, and snapshot recipes work without tap injection.
